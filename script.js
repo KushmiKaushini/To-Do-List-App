@@ -3,6 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- State ---
     let tasks = [];
     let userProfile = null; // null = NOT created
+    let currentTempImg = null;
+    let toastTimer = null;
+    let lastDeletedTask = null;
 
     // --- DOM Elements (Safe Selection) ---
     const get = (id) => document.getElementById(id);
@@ -58,6 +61,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Profile Actions
     const btnGotoEdit = get('btn-goto-edit');
     const btnGotoPwd = get('btn-goto-pwd');
+    const btnExportData = get('btn-export-data');
+    const btnImportData = get('btn-import-data');
+    const importDataInput = get('import-data-input');
     const btnDeleteAcc = get('btn-delete-account');
 
     // Forms
@@ -117,12 +123,43 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --- Helpers ---
-    function showToast(msg, type = 'success') {
+    function showToast(msg, type = 'success', options = {}) {
         if (!toast) return;
-        toast.textContent = msg;
-        toast.classList.remove('hidden');
-        toast.style.backgroundColor = type === 'error' ? '#ef4444' : '#374151';
-        setTimeout(() => toast.classList.add('hidden'), 3000);
+        const { duration = 3000, actionLabel = null, onAction = null, onDismiss = null } = options;
+
+        toast.textContent = '';
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = msg;
+        toast.appendChild(msgSpan);
+
+        if (actionLabel && typeof onAction === 'function') {
+            const actionBtn = document.createElement('button');
+            actionBtn.type = 'button';
+            actionBtn.className = 'toast-action-btn';
+            actionBtn.textContent = actionLabel;
+            actionBtn.addEventListener('click', () => {
+                if (toastTimer) {
+                    clearTimeout(toastTimer);
+                    toastTimer = null;
+                }
+                onAction();
+            });
+            toast.appendChild(actionBtn);
+        }
+
+        toast.classList.remove('hidden', 'toast-success', 'toast-error');
+        if (type === 'error') {
+            toast.classList.add('toast-error');
+        } else if (type === 'success') {
+            toast.classList.add('toast-success');
+        }
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.classList.add('hidden');
+            toastTimer = null;
+            if (typeof onDismiss === 'function') onDismiss();
+        }, duration);
     }
 
     function updateDate() {
@@ -198,7 +235,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (userProfile) {
             userNameDisplay.textContent = userProfile.username;
             if (userProfile.avatarImage) {
-                headerAvatar.innerHTML = `<img src="${userProfile.avatarImage}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+                headerAvatar.textContent = '';
+                const img = document.createElement('img');
+                img.src = userProfile.avatarImage;
+                img.alt = userProfile.username || 'Profile avatar';
+                img.style.width = '100%';
+                img.style.height = '100%';
+                img.style.borderRadius = '50%';
+                img.style.objectFit = 'cover';
+                headerAvatar.appendChild(img);
             } else {
                 headerAvatar.textContent = '👤';
             }
@@ -252,17 +297,50 @@ document.addEventListener('DOMContentLoaded', () => {
     function createTaskElement(task) {
         const li = document.createElement('li');
         li.className = 'task-item';
-        const checkClass = task.completed ? 'checked' : '';
-        li.innerHTML = `
-            <div class="task-left" style="cursor:pointer;" onclick="toggleTask(${task.id})">
-                <div class="task-checkbox ${checkClass}"></div>
-                <div class="task-content">
-                    <span class="task-title">${task.title}</span>
-                    ${task.dueDate ? `<span class="task-sub">📅 ${task.dueDate}</span>` : ''}
-                </div>
-            </div>
-            <button class="delete-btn" onclick="deleteTask(${task.id})">🗑️</button>
-        `;
+
+        const taskLeft = document.createElement('div');
+        taskLeft.className = 'task-left';
+        taskLeft.style.cursor = 'pointer';
+        taskLeft.addEventListener('click', () => window.toggleTask(task.id));
+
+        const checkbox = document.createElement('div');
+        checkbox.className = task.completed ? 'task-checkbox checked' : 'task-checkbox';
+
+        const content = document.createElement('div');
+        content.className = 'task-content';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'task-title';
+        titleSpan.textContent = task.title;
+        content.appendChild(titleSpan);
+
+        if (task.description && task.description.trim()) {
+            const descSpan = document.createElement('span');
+            descSpan.className = 'task-sub task-desc';
+            descSpan.textContent = task.description.trim();
+            content.appendChild(descSpan);
+        }
+
+        if (task.dueDate) {
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'task-sub';
+            dateSpan.textContent = `📅 ${task.dueDate}`;
+            content.appendChild(dateSpan);
+        }
+
+        taskLeft.appendChild(checkbox);
+        taskLeft.appendChild(content);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.setAttribute('aria-label', 'Delete task');
+        deleteBtn.textContent = '🗑️';
+        deleteBtn.addEventListener('click', () => window.deleteTask(task.id));
+
+        li.appendChild(taskLeft);
+        li.appendChild(deleteBtn);
+
         return li;
     }
 
@@ -285,12 +363,168 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     window.deleteTask = function (id) {
-        if (confirm("Delete task?")) {
-            tasks = tasks.filter(x => x.id !== id);
-            saveData();
-            renderAll();
-        }
+        const index = tasks.findIndex(x => x.id === id);
+        if (index === -1) return;
+
+        const [removed] = tasks.splice(index, 1);
+        lastDeletedTask = { task: removed, index };
+        saveData();
+        renderAll();
+
+        showToast("🗑️ Task deleted", "info", {
+            duration: 5000,
+            actionLabel: "Undo",
+            onAction: () => {
+                if (!lastDeletedTask) return;
+                const { task, index: origIndex } = lastDeletedTask;
+                lastDeletedTask = null;
+                const restoreIndex = Math.min(origIndex, tasks.length);
+                tasks.splice(restoreIndex, 0, task);
+                saveData();
+                renderAll();
+                showToast("↩️ Task restored", "success");
+            },
+            onDismiss: () => {
+                if (lastDeletedTask && lastDeletedTask.task.id === removed.id) {
+                    lastDeletedTask = null;
+                }
+            }
+        });
     };
+
+    // --- Backup & Restore (JSON) ---
+    function validateBackupData(data) {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            return { valid: false, error: 'Backup file must contain a JSON object.' };
+        }
+
+        if (!Object.prototype.hasOwnProperty.call(data, 'tasks_v6') || !Array.isArray(data.tasks_v6)) {
+            return { valid: false, error: 'Missing or invalid tasks_v6 array.' };
+        }
+
+        const sanitizedTasks = [];
+        for (const item of data.tasks_v6) {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) {
+                return { valid: false, error: 'Invalid task entry in tasks_v6.' };
+            }
+            if (typeof item.id !== 'number' || !Number.isFinite(item.id)) {
+                return { valid: false, error: 'Each task must have a numeric id.' };
+            }
+            if (typeof item.title !== 'string' || !item.title.trim()) {
+                return { valid: false, error: 'Each task must have a non-empty title.' };
+            }
+            if (typeof item.completed !== 'boolean') {
+                return { valid: false, error: 'Each task must have a boolean completed flag.' };
+            }
+            if (item.description !== undefined && typeof item.description !== 'string') {
+                return { valid: false, error: 'Task description must be a string.' };
+            }
+            if (item.dueDate !== undefined && typeof item.dueDate !== 'string') {
+                return { valid: false, error: 'Task dueDate must be a string.' };
+            }
+
+            sanitizedTasks.push({
+                id: item.id,
+                title: item.title.trim(),
+                description: typeof item.description === 'string' ? item.description : '',
+                dueDate: typeof item.dueDate === 'string' ? item.dueDate : '',
+                completed: item.completed
+            });
+        }
+
+        let sanitizedProfile = null;
+        if (Object.prototype.hasOwnProperty.call(data, 'profile_v6') && data.profile_v6 !== null) {
+            const p = data.profile_v6;
+            if (typeof p !== 'object' || Array.isArray(p)) {
+                return { valid: false, error: 'Invalid profile_v6 object.' };
+            }
+            if (typeof p.username !== 'string' || !p.username.trim()) {
+                return { valid: false, error: 'Profile must include a valid username.' };
+            }
+            if (typeof p.password !== 'string' || !p.password.length) {
+                return { valid: false, error: 'Profile must include a password.' };
+            }
+            if (p.email !== undefined && typeof p.email !== 'string') {
+                return { valid: false, error: 'Profile email must be a string.' };
+            }
+            const cleanEmail = typeof p.email === 'string' ? p.email.trim() : '';
+            if (cleanEmail && !emailRegex.test(cleanEmail)) {
+                return { valid: false, error: 'Profile email format is invalid.' };
+            }
+            const hasValidAvatar =
+                p.avatarImage === null ||
+                p.avatarImage === undefined ||
+                (typeof p.avatarImage === 'string' &&
+                    (/^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(p.avatarImage) ||
+                        /^https?:\/\//i.test(p.avatarImage)));
+            if (!hasValidAvatar) {
+                return { valid: false, error: 'Profile avatarImage must be a valid image URL or data URI.' };
+            }
+
+            sanitizedProfile = {
+                username: p.username.trim(),
+                email: cleanEmail,
+                password: p.password,
+                avatarImage: p.avatarImage || null
+            };
+        }
+
+        return { valid: true, tasks: sanitizedTasks, profile: sanitizedProfile };
+    }
+
+    function exportData() {
+        try {
+            const payload = {
+                version: 6,
+                exportedAt: new Date().toISOString(),
+                tasks_v6: tasks,
+                profile_v6: userProfile
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `todo-backup-${dateStamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("📤 Data exported as JSON", "success");
+        } catch (e) {
+            console.error("Export failed:", e);
+            showToast("❌ Failed to export data", "error");
+        }
+    }
+
+    function importDataFromFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            try {
+                const parsed = JSON.parse(evt.target.result);
+                const result = validateBackupData(parsed);
+                if (!result.valid) {
+                    showToast(`❌ Import failed: ${result.error}`, "error");
+                    return;
+                }
+
+                tasks = result.tasks;
+                userProfile = result.profile;
+                lastDeletedTask = null;
+                saveData();
+                renderAll();
+                showToast("✅ Data imported successfully", "success");
+            } catch (e) {
+                console.error("Import failed:", e);
+                showToast("❌ Invalid JSON file", "error");
+            }
+        };
+        reader.onerror = () => {
+            showToast("❌ Failed to read file", "error");
+        };
+        reader.readAsText(file);
+    }
 
     // --- Profile Logic ---
     function renderProfileView() {
@@ -372,8 +606,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // Edit Profile
         if (btnGotoEdit) {
             btnGotoEdit.onclick = () => {
+                currentTempImg = null;
                 editUsername.value = userProfile.username;
-                editEmail.value = userProfile.email;
+                editEmail.value = userProfile.email || '';
+                if (avatarUpload) avatarUpload.value = '';
                 profileViews.read.classList.add('hidden');
                 profileViews.edit.classList.remove('hidden');
             };
@@ -381,44 +617,47 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (btnTriggerUpload && avatarUpload) {
             btnTriggerUpload.onclick = () => avatarUpload.click();
-            let tempImg = null;
-            avatarUpload.onchange = (e) => {
+        }
+
+        if (avatarUpload) {
+            avatarUpload.addEventListener('change', (e) => {
                 const file = e.target.files[0];
                 if (file) {
-                    const r = new FileReader();
-                    r.onload = (evt) => {
-                        tempImg = evt.target.result;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        currentTempImg = evt.target.result;
                         if (editAvatarPreview) {
-                            editAvatarPreview.innerHTML = '';
-                            editAvatarPreview.style.backgroundImage = `url('${tempImg}')`;
+                            editAvatarPreview.textContent = '';
+                            editAvatarPreview.style.backgroundImage = `url('${currentTempImg}')`;
                             editAvatarPreview.style.backgroundSize = 'cover';
                         }
                     };
-                    r.readAsDataURL(file);
+                    reader.readAsDataURL(file);
                 }
-            };
-
-            if (editForm) {
-                editForm.onsubmit = (e) => {
-                    e.preventDefault();
-                    if (!editUsername.value.trim()) return showToast("Username required", "error");
-
-                    userProfile.username = editUsername.value.trim();
-                    userProfile.email = editEmail.value.trim();
-                    if (tempImg) userProfile.avatarImage = tempImg; // tempImg needs to be accessible scope-wise
-                    // Actually tempImg variable above is in closure of if block? No, setupEventListeners scope.
-                    // But re-reading via FileReader inside onchange updates the var.
-                    // Wait, 'let tempImg' is defined in if(btnTriggerUpload) block? 
-                    // Move it up.
-
-                    saveData();
-                    showToast("✅ Profile updated");
-                    renderAll();
-                    // renderAll triggers renderProfileView which goes to Read mode if userProfile exists
-                };
-            }
+            });
         }
-        // Fix tempImg scope issue: defining logic differently below
+
+        if (editForm) {
+            editForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const u = editUsername.value.trim();
+                const em = editEmail.value.trim();
+
+                if (!u) return showToast("Username required", "error");
+                if (em && !emailRegex.test(em)) return showToast("⚠️ Invalid email", "error");
+
+                userProfile.username = u;
+                userProfile.email = em;
+                if (currentTempImg) {
+                    userProfile.avatarImage = currentTempImg;
+                    currentTempImg = null;
+                }
+
+                saveData();
+                showToast("✅ Profile updated");
+                renderAll();
+            });
+        }
 
         // Change Password
         if (btnGotoPwd) {
@@ -442,8 +681,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Returns
-        if (btnCancelEdit) btnCancelEdit.onclick = renderProfileView;
+        if (btnCancelEdit) {
+            btnCancelEdit.onclick = () => {
+                currentTempImg = null;
+                renderProfileView();
+            };
+        }
         if (btnCancelPwd) btnCancelPwd.onclick = renderProfileView;
+
+        // Backup & Restore
+        if (btnExportData) {
+            btnExportData.addEventListener('click', exportData);
+        }
+        if (btnImportData && importDataInput) {
+            btnImportData.addEventListener('click', () => importDataInput.click());
+            importDataInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                importDataFromFile(file);
+                importDataInput.value = '';
+            });
+        }
 
         // Delete
         if (btnDeleteAcc) {
@@ -457,42 +714,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             };
         }
-    }
-
-    // Fix for Upload Scoping (Redefine listener cleanly)
-    if (editForm && avatarUpload) {
-        let currentTempImg = null;
-        avatarUpload.addEventListener('change', (e) => {
-            const f = e.target.files[0];
-            if (f) {
-                const r = new FileReader();
-                r.onload = (evt) => {
-                    currentTempImg = evt.target.result;
-                    if (editAvatarPreview) {
-                        editAvatarPreview.innerHTML = '';
-                        editAvatarPreview.style.backgroundImage = `url('${currentTempImg}')`;
-                        editAvatarPreview.style.backgroundSize = 'cover';
-                    }
-                };
-                r.readAsDataURL(f);
-            }
-        });
-
-        editForm.addEventListener('submit', (e) => {
-            // Listener already added above? 
-            // Yes, 'editForm.onsubmit' above. 
-            // Overwrite it here to capture 'currentTempImg' correctly.
-            e.preventDefault();
-            if (!editUsername.value.trim()) return showToast("Username required", "error");
-
-            userProfile.username = editUsername.value.trim();
-            userProfile.email = editEmail.value.trim();
-            if (currentTempImg) userProfile.avatarImage = currentTempImg;
-
-            saveData();
-            showToast("✅ Profile updated");
-            renderAll();
-        });
     }
 
 });

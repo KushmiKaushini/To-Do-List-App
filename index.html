@@ -33,7 +33,7 @@
             <section id="todo-view" class="view active">
                 <div class="quick-add-glass">
                     <input type="text" id="quick-task-input" placeholder="Add a new task..." aria-label="Enter task">
-                    <button id="quick-add-btn">
+                    <button id="quick-add-btn" aria-label="Add task">
                         <svg viewBox="0 0 24 24">
                             <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
                         </svg>
@@ -98,7 +98,7 @@
                 </div>
 
                 <!-- State B: View Profile (Read) -->
-                <div id="read-profile-container" class="profile-subview">
+                <div id="read-profile-container" class="profile-subview hidden">
                     <div class="profile-card glass-card">
                         <div class="header-row absolute-top-right">
                             <!-- Options dropdown could go here, but buttons below are fine -->
@@ -106,7 +106,7 @@
 
                         <div class="avatar-display">
                             <!-- Img or Emoji -->
-                            <img id="display-avatar-img" src="" alt="Profile" class="avatar-img hidden">
+                            <img id="display-avatar-img" alt="Profile" class="avatar-img hidden">
                             <div id="display-avatar-emoji" class="avatar-large">👤</div>
                         </div>
 
@@ -131,6 +131,16 @@
                             <button id="btn-goto-edit" class="glass-btn secondary-btn">✏️ Edit Profile</button>
                             <button id="btn-goto-pwd" class="glass-btn secondary-btn">🔐 Password</button>
                         </div>
+                    </div>
+
+                    <div class="backup-section glass-card">
+                        <h3>💾 Backup & Restore</h3>
+                        <p>Export or import your tasks and profile as JSON.</p>
+                        <div class="action-buttons-grid">
+                            <button type="button" id="btn-export-data" class="glass-btn secondary-btn">📤 Export Data (JSON)</button>
+                            <button type="button" id="btn-import-data" class="glass-btn secondary-btn">📥 Import Data (JSON)</button>
+                        </div>
+                        <input type="file" id="import-data-input" accept="application/json,.json" class="hidden-input">
                     </div>
 
                     <div class="danger-zone glass-card">
@@ -220,7 +230,7 @@
         </nav>
 
         <!-- FAB for detailed add (only on To-Do view) -->
-        <button id="fab-add-btn" class="fab show">➕</button>
+        <button id="fab-add-btn" class="fab show" aria-label="Add new task">➕</button>
     </div>
 
     <!-- Hidden Modals (Add Task, etc) can remain or be refactored -->
@@ -228,19 +238,19 @@
         <div class="modal-content glass-card">
             <div class="modal-header">
                 <h2>New Task</h2>
-                <button id="close-modal-btn" class="close-btn">&times;</button>
+                <button type="button" id="close-modal-btn" class="close-btn" aria-label="Close modal">&times;</button>
             </div>
             <form id="add-task-form">
                 <div class="form-group">
-                    <label>Title</label>
+                    <label for="task-title">Title</label>
                     <input type="text" id="task-title" required>
                 </div>
                 <div class="form-group">
-                    <label>Description</label>
+                    <label for="task-desc">Description</label>
                     <textarea id="task-desc" rows="3"></textarea>
                 </div>
                 <div class="form-group">
-                    <label>Due Date</label>
+                    <label for="task-date">Due Date</label>
                     <input type="date" id="task-date">
                 </div>
                 <button type="submit" id="save-btn">Save Task</button>
