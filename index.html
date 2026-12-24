@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>To-Do List App</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -55,7 +57,7 @@
             </section>
 
             <!-- 2. History View -->
-            <section id="history-view" class="view hidden">
+            <section id="history-view" class="view">
                 <div class="section-title">
                     <h3>History</h3>
                     <span class="badge badge-success" id="completed-count-badge">0</span>
@@ -69,7 +71,7 @@
             </section>
 
             <!-- 3. Profile View -->
-            <section id="profile-view" class="view hidden">
+            <section id="profile-view" class="view">
                 <div class="section-title">
                     <h3>My Profile</h3>
                 </div>
@@ -88,12 +90,14 @@
                                 <label for="new-email">Email Address</label>
                                 <input type="email" id="new-email" placeholder="user@example.com">
                             </div>
-                            <div class="form-group">
-                                <label for="new-password">Password</label>
-                                <input type="password" id="new-password" placeholder="••••••••" required>
-                            </div>
                             <button type="submit" class="glass-btn primary-btn large-btn">Create Profile</button>
                         </form>
+                    </div>
+
+                    <div class="backup-section glass-card">
+                        <h3>📥 Restore Backup</h3>
+                        <p>Already have a JSON backup? Import your tasks and profile.</p>
+                        <button type="button" id="btn-import-data-create" class="glass-btn secondary-btn large-btn">📥 Import Data (JSON)</button>
                     </div>
                 </div>
 
@@ -127,10 +131,7 @@
                             </div>
                         </div>
 
-                        <div class="action-buttons-grid">
-                            <button id="btn-goto-edit" class="glass-btn secondary-btn">✏️ Edit Profile</button>
-                            <button id="btn-goto-pwd" class="glass-btn secondary-btn">🔐 Password</button>
-                        </div>
+                        <button type="button" id="btn-goto-edit" class="glass-btn secondary-btn large-btn">✏️ Edit Profile</button>
                     </div>
 
                     <div class="backup-section glass-card">
@@ -140,7 +141,6 @@
                             <button type="button" id="btn-export-data" class="glass-btn secondary-btn">📤 Export Data (JSON)</button>
                             <button type="button" id="btn-import-data" class="glass-btn secondary-btn">📥 Import Data (JSON)</button>
                         </div>
-                        <input type="file" id="import-data-input" accept="application/json,.json" class="hidden-input">
                     </div>
 
                     <div class="danger-zone glass-card">
@@ -157,10 +157,10 @@
                         <form id="edit-profile-form">
                             <!-- Avatar Upload -->
                             <div class="avatar-upload-wrapper">
-                                <label>Profile Picture</label>
+                                <label for="avatar-upload">Profile Picture</label>
                                 <div class="upload-controls">
                                     <div id="edit-avatar-preview" class="avatar-large">👤</div>
-                                    <input type="file" id="avatar-upload" accept="image/*" class="hidden-input">
+                                    <input type="file" id="avatar-upload" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden-input">
                                     <button type="button" id="btn-trigger-upload" class="glass-btn small-btn">📸 Upload
                                         Photo</button>
                                 </div>
@@ -183,31 +183,7 @@
                     </div>
                 </div>
 
-                <!-- State D: Change Password -->
-                <div id="change-password-container" class="profile-subview hidden">
-                    <div class="glass-card form-card">
-                        <h2>🔐 Change Password</h2>
-                        <form id="change-password-form">
-                            <div class="form-group">
-                                <label for="current-pwd">Current Password</label>
-                                <input type="password" id="current-pwd" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="new-pwd">New Password</label>
-                                <input type="password" id="new-pwd" required>
-                            </div>
-                            <div class="form-group">
-                                <label for="confirm-pwd">Confirm New Password</label>
-                                <input type="password" id="confirm-pwd" required>
-                            </div>
-
-                            <div class="form-actions">
-                                <button type="submit" class="glass-btn primary-btn">Update Password</button>
-                                <button type="button" id="btn-cancel-pwd" class="glass-btn text-btn">Cancel</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+                <input type="file" id="import-data-input" accept="application/json,.json" class="hidden-input">
 
             </section>
 
@@ -259,7 +235,7 @@
     </div>
 
     <div id="toast" class="toast hidden"></div>
-    <script src="script.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 
 </html>

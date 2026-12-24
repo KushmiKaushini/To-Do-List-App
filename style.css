@@ -141,6 +141,15 @@ body {
     justify-content: center;
     font-size: 1.2rem;
     box-shadow: var(--glass-shadow);
+    overflow: hidden;
+}
+
+.header-avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
 }
 
 /* --- Views Container --- */
@@ -178,12 +187,16 @@ body {
     }
 }
 
-.section-title h3 {
-    color: var(--white);
-    margin-bottom: 16px;
+.section-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.section-title h3 {
+    color: var(--white);
+    margin: 0;
 }
 
 .badge {
@@ -286,6 +299,13 @@ body {
     align-items: center;
     gap: 12px;
     flex: 1;
+    cursor: pointer;
+    border-radius: 10px;
+}
+
+.task-left:focus-visible {
+    outline: 2px solid var(--secondary-color);
+    outline-offset: 4px;
 }
 
 .task-checkbox {
@@ -517,9 +537,23 @@ body {
 /* Edit Profile Upload */
 .avatar-upload-wrapper {
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.avatar-upload-wrapper label {
+    color: var(--accent-color);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.upload-controls {
+    display: flex;
     align-items: center;
     gap: 16px;
-    margin-bottom: 24px;
 }
 
 #edit-avatar-preview {
@@ -527,6 +561,16 @@ body {
     height: 60px;
     font-size: 2rem;
     margin: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.edit-avatar-preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
 }
 
 .hidden-input {
