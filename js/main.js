@@ -1,8 +1,10 @@
 import { createStore } from './state/store.js';
+import { getActiveSession, listAccounts, signOut } from './storage/authStore.js';
 import { createToastController } from './ui/toast.js';
 import { initTasksView } from './ui/tasksView.js';
 import { initProfileView } from './ui/profileView.js';
 import { initVoiceModal } from './ui/voiceModal.js';
+import { initAuthModal } from './ui/authModal.js';
 
 function updateDate(dateDisplay) {
     if (!dateDisplay) return;
@@ -48,12 +50,104 @@ document.addEventListener('DOMContentLoaded', () => {
             history: get('history-view'),
             profile: get('profile-view')
         };
+        const headerAuthBtn = get('header-auth-btn');
 
-        const store = createStore();
+        const store = createStore({ requireAuth: true });
         const toast = createToastController(get('toast'));
         const tasksView = initTasksView({ store, toast });
-        const profileView = initProfileView({ store, toast });
-        initVoiceModal({ store, toast });
+
+        let authModal;
+        let voiceModal;
+
+        function updateHeaderAuthButton(state = store.getState()) {
+            if (!headerAuthBtn) return;
+            if (state.accountId) {
+                headerAuthBtn.textContent = 'Sign Out';
+                headerAuthBtn.setAttribute('aria-label', 'Sign out of current account');
+            } else {
+                headerAuthBtn.textContent = 'Sign In';
+                headerAuthBtn.setAttribute('aria-label', 'Sign in to an account');
+            }
+        }
+
+        async function handleAuthenticatedSession(session) {
+            if (voiceModal) {
+                await voiceModal.resetForAccountChange({ recover: false });
+            }
+            const { migration } = store.setAccount(session, {
+                defaultProfile: {
+                    username: session.username,
+                    email: session.email
+                },
+                runV6Migration: true
+            });
+            updateHeaderAuthButton();
+
+            if (migration && migration.migrated) {
+                toast.show(
+                    `📦 Migrated ${migration.taskCount} existing ${migration.taskCount === 1 ? 'task' : 'tasks'} into your account`,
+                    'info',
+                    { duration: 4500 }
+                );
+            }
+
+            if (voiceModal) {
+                await voiceModal.resetForAccountChange({ recover: true });
+            }
+        }
+
+        async function handleSignOut({ silent = false } = {}) {
+            if (voiceModal) {
+                await voiceModal.resetForAccountChange({ recover: false });
+            }
+            tasksView.closeModal();
+            signOut();
+            store.clearSession();
+            updateHeaderAuthButton();
+
+            const hasAccounts = listAccounts().length > 0;
+            authModal.openModal({
+                locked: true,
+                initialTab: hasAccounts ? 'signin' : 'signup'
+            });
+
+            if (!silent) {
+                toast.show('👋 Signed out', 'info');
+            }
+        }
+
+        const profileView = initProfileView({
+            store,
+            toast,
+            onSignOut: () => handleSignOut(),
+            onSwitchAccount: () => authModal.openModal({ locked: false, initialTab: 'signin' }),
+            onAccountDeleted: () => handleSignOut({ silent: true })
+        });
+
+        authModal = initAuthModal({
+            toast,
+            onAuthenticated: handleAuthenticatedSession
+        });
+
+        voiceModal = initVoiceModal({
+            store,
+            toast,
+            requireSession: true,
+            onAuthRequired: () => authModal.openModal({ locked: true, initialTab: 'signin' })
+        });
+
+        if (headerAuthBtn) {
+            headerAuthBtn.addEventListener('click', () => {
+                if (store.isAuthenticated()) {
+                    handleSignOut();
+                } else {
+                    authModal.openModal({
+                        locked: true,
+                        initialTab: listAccounts().length > 0 ? 'signin' : 'signup'
+                    });
+                }
+            });
+        }
 
         store.subscribe((state, changeType) => {
             if (changeType === 'init' || changeType === 'tasks' || changeType === 'all') {
@@ -61,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (changeType === 'init' || changeType === 'profile' || changeType === 'all') {
                 profileView.renderHeader(state);
+                updateHeaderAuthButton(state);
                 if (views.profile && views.profile.classList.contains('active')) {
                     profileView.renderProfileView(state);
                 }
@@ -75,7 +170,18 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         updateDate(get('date-display'));
-        store.init();
+
+        const activeSession = getActiveSession();
+        if (activeSession) {
+            handleAuthenticatedSession(activeSession);
+        } else {
+            store.init(null);
+            updateHeaderAuthButton();
+            authModal.openModal({
+                locked: true,
+                initialTab: listAccounts().length > 0 ? 'signin' : 'signup'
+            });
+        }
     } catch (error) {
         console.error('Init failed:', error);
     }

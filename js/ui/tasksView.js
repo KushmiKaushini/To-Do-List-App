@@ -41,7 +41,7 @@ export function initTasksView({
             return;
         }
         if (result.task.completed) {
-            toast.show('🎉 Task completed!', 'success');
+            toast.show('Task completed', 'success');
         }
     }
 
@@ -54,7 +54,7 @@ export function initTasksView({
         }
 
         const removedId = result.removed.id;
-        toast.show('🗑️ Task deleted', 'info', {
+        toast.show('Task deleted', 'info', {
             duration: 5000,
             actionLabel: 'Undo',
             onAction: () => {
@@ -64,7 +64,7 @@ export function initTasksView({
                     toast.show('Failed to save tasks', 'error');
                     return;
                 }
-                toast.show('↩️ Task restored', 'success');
+                toast.show('Task restored', 'success');
             },
             onDismiss: () => {
                 store.clearLastDeleted(removedId);
@@ -114,8 +114,8 @@ export function initTasksView({
 
         if (task.dueDate) {
             const dateSpan = doc.createElement('span');
-            dateSpan.className = 'task-sub';
-            dateSpan.textContent = `📅 ${task.dueDate}`;
+            dateSpan.className = 'task-date-chip';
+            dateSpan.textContent = `Due ${task.dueDate}`;
             content.appendChild(dateSpan);
         }
 
@@ -126,7 +126,27 @@ export function initTasksView({
         deleteBtn.type = 'button';
         deleteBtn.className = 'delete-btn';
         deleteBtn.setAttribute('aria-label', `Delete task: ${task.title}`);
-        deleteBtn.textContent = '🗑️';
+        deleteBtn.title = 'Delete task';
+        const svgNS = 'http://www.w3.org/2000/svg';
+        if (typeof doc.createElementNS === 'function') {
+            const trashSvg = doc.createElementNS(svgNS, 'svg');
+            trashSvg.setAttribute('viewBox', '0 0 24 24');
+            trashSvg.setAttribute('aria-hidden', 'true');
+            const trashPath = doc.createElementNS(svgNS, 'path');
+            trashPath.setAttribute(
+                'd',
+                'M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'
+            );
+            trashPath.setAttribute('fill', 'none');
+            trashPath.setAttribute('stroke', 'currentColor');
+            trashPath.setAttribute('stroke-width', '1.8');
+            trashPath.setAttribute('stroke-linecap', 'round');
+            trashPath.setAttribute('stroke-linejoin', 'round');
+            trashSvg.appendChild(trashPath);
+            deleteBtn.appendChild(trashSvg);
+        } else {
+            deleteBtn.textContent = '×';
+        }
         deleteBtn.addEventListener('click', () => handleDeleteTask(task.id));
 
         li.appendChild(taskLeft);
@@ -258,7 +278,7 @@ export function initTasksView({
                 return;
             }
             closeModal();
-            toast.show('✅ Task added', 'success');
+            toast.show('Task added', 'success');
         });
     }
 

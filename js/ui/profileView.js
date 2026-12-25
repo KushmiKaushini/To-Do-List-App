@@ -7,6 +7,7 @@ import {
     buildExportPayload
 } from '../storage/localStore.js';
 import { clearAudioDrafts } from '../storage/audioDb.js';
+import { deleteAuthAccount, updateAuthAccountMeta } from '../storage/authStore.js';
 
 export function resizeAvatarFile(file, size = AVATAR_OUTPUT_SIZE) {
     return new Promise((resolve, reject) => {
@@ -37,7 +38,23 @@ export function resizeAvatarFile(file, size = AVATAR_OUTPUT_SIZE) {
     });
 }
 
-export function initProfileView({ store, toast, doc = document }) {
+function getUserInitials(name) {
+    const clean = typeof name === 'string' ? name.trim() : '';
+    if (!clean) return 'G';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function initProfileView({
+    store,
+    toast,
+    doc = document,
+    storage = globalThis.localStorage,
+    onSignOut = null,
+    onSwitchAccount = null,
+    onAccountDeleted = null
+}) {
     const get = (id) => doc.getElementById(id);
 
     let currentTempImg = null;
@@ -65,6 +82,8 @@ export function initProfileView({ store, toast, doc = document }) {
     const btnImportData = get('btn-import-data');
     const btnImportDataCreate = get('btn-import-data-create');
     const importDataInput = get('import-data-input');
+    const btnSwitchAccount = get('btn-switch-account');
+    const btnSignOut = get('btn-sign-out');
     const btnDeleteAcc = get('btn-delete-account');
 
     // Forms & Inputs
@@ -80,7 +99,7 @@ export function initProfileView({ store, toast, doc = document }) {
     const btnTriggerUpload = get('btn-trigger-upload');
     const btnCancelEdit = get('btn-cancel-edit');
 
-    function renderEditAvatarPreview(src) {
+    function renderEditAvatarPreview(src, fallbackName = '') {
         if (!editAvatarPreview) return;
         editAvatarPreview.textContent = '';
         if (src && isValidAvatarValue(src)) {
@@ -90,7 +109,7 @@ export function initProfileView({ store, toast, doc = document }) {
             img.className = 'edit-avatar-preview-img';
             editAvatarPreview.appendChild(img);
         } else {
-            editAvatarPreview.textContent = '👤';
+            editAvatarPreview.textContent = getUserInitials(fallbackName);
         }
     }
 
@@ -108,11 +127,11 @@ export function initProfileView({ store, toast, doc = document }) {
                 img.className = 'header-avatar-img';
                 headerAvatar.appendChild(img);
             } else {
-                headerAvatar.textContent = '👤';
+                headerAvatar.textContent = getUserInitials(profile.username);
             }
         } else {
             userNameDisplay.textContent = 'Guest';
-            headerAvatar.textContent = '👤';
+            headerAvatar.textContent = 'G';
         }
     }
 
@@ -136,7 +155,10 @@ export function initProfileView({ store, toast, doc = document }) {
                 if (displayAvatarEmoji) displayAvatarEmoji.classList.add('hidden');
             } else {
                 if (displayAvatarImg) displayAvatarImg.classList.add('hidden');
-                if (displayAvatarEmoji) displayAvatarEmoji.classList.remove('hidden');
+                if (displayAvatarEmoji) {
+                    displayAvatarEmoji.textContent = getUserInitials(profile.username);
+                    displayAvatarEmoji.classList.remove('hidden');
+                }
             }
         }
     }
@@ -221,7 +243,7 @@ export function initProfileView({ store, toast, doc = document }) {
             if (editUsername) editUsername.value = profile.username;
             if (editEmail) editEmail.value = profile.email || '';
             if (avatarUpload) avatarUpload.value = '';
-            renderEditAvatarPreview(profile.avatarImage);
+            renderEditAvatarPreview(profile.avatarImage, profile.username);
             profileViews.read.classList.add('hidden');
             profileViews.edit.classList.remove('hidden');
         });
@@ -274,11 +296,24 @@ export function initProfileView({ store, toast, doc = document }) {
                 return;
             }
 
+            const { accountId } = store.getState();
+            if (accountId) {
+                const syncRes = updateAuthAccountMeta(
+                    accountId,
+                    { username: u, email: em },
+                    { storage }
+                );
+                if (!syncRes.ok) {
+                    toast.show(`⚠️ ${syncRes.error}`, 'error');
+                    return;
+                }
+            }
+
             const avatarToSave = currentTempImg || undefined;
             currentTempImg = null;
             const result = store.updateProfile({ username: u, email: em, avatarImage: avatarToSave });
             if (!result.ok) {
-                toast.show('Failed to save profile', 'error');
+                toast.show(result.error || 'Failed to save profile', 'error');
                 return;
             }
             toast.show('✅ Profile updated', 'success');
@@ -290,7 +325,7 @@ export function initProfileView({ store, toast, doc = document }) {
             const { profile } = store.getState();
             currentTempImg = null;
             if (avatarUpload) avatarUpload.value = '';
-            renderEditAvatarPreview(profile ? profile.avatarImage : null);
+            renderEditAvatarPreview(profile ? profile.avatarImage : null, profile ? profile.username : '');
             renderProfileView();
         });
     }
@@ -313,18 +348,41 @@ export function initProfileView({ store, toast, doc = document }) {
         });
     }
 
-    // Delete Account
+    // Session actions
+    if (btnSwitchAccount) {
+        btnSwitchAccount.addEventListener('click', () => {
+            if (typeof onSwitchAccount === 'function') onSwitchAccount();
+        });
+    }
+    if (btnSignOut) {
+        btnSignOut.addEventListener('click', () => {
+            if (typeof onSignOut === 'function') onSignOut();
+        });
+    }
+
+    // Delete Account (scoped strictly to the active account's tasks, profile, auth entry & drafts)
     if (btnDeleteAcc) {
         btnDeleteAcc.addEventListener('click', async () => {
-            if (!confirm('Delete account and all data?')) return;
+            if (!confirm('Delete this account and all its local tasks and voice drafts?')) return;
+            const { accountId } = store.getState();
             store.deleteAccount();
+            if (accountId) {
+                deleteAuthAccount(accountId, { storage });
+            }
             try {
-                await clearAudioDrafts();
+                await clearAudioDrafts(
+                    globalThis.indexedDB,
+                    accountId ? { accountId } : undefined
+                );
             } catch (err) {
                 console.warn('Audio draft cleanup skipped:', err);
             }
             toast.show('❌ Account deleted', 'success');
-            location.reload();
+            if (typeof onAccountDeleted === 'function') {
+                onAccountDeleted();
+            } else {
+                location.reload();
+            }
         });
     }
 

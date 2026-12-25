@@ -12,7 +12,7 @@
 </head>
 
 <body>
-    <div id="bg-shapes">
+    <div id="bg-shapes" aria-hidden="true">
         <div class="shape shape-1"></div>
         <div class="shape shape-2"></div>
         <div class="shape shape-3"></div>
@@ -22,10 +22,15 @@
         <!-- Header -->
         <header class="main-header">
             <div class="header-content">
-                <h1 class="greeting">Hello, <span id="user-name-display">User</span>! <span aria-hidden="true">👋</span></h1>
-                <p class="date-display" id="date-display">Today, 12 Jan</p>
+                <h1 class="greeting">Hello, <span id="user-name-display">Guest</span></h1>
+                <p class="date-display" id="date-display">Today</p>
             </div>
-            <div class="profile-pic-small" id="header-avatar" aria-hidden="true">👤</div>
+            <div class="header-actions">
+                <div class="user-pill">
+                    <div class="profile-pic-small" id="header-avatar" aria-hidden="true">G</div>
+                    <button type="button" id="header-auth-btn" class="glass-btn secondary-btn small-btn header-auth-btn" aria-label="Account sign in or sign out">Sign In</button>
+                </div>
+            </div>
         </header>
 
         <!-- Main Content Area (Views) -->
@@ -34,14 +39,14 @@
             <!-- 1. To-Do View -->
             <section id="todo-view" class="view active">
                 <div class="quick-add-glass">
-                    <input type="text" id="quick-task-input" placeholder="Add a new task..." aria-label="Enter task">
+                    <input type="text" id="quick-task-input" placeholder="Capture a task or press Enter..." aria-label="Enter task">
                     <button type="button" id="voice-trigger-btn" class="quick-voice-btn" aria-label="Capture tasks by voice" title="Voice to Tasks">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z" />
                         </svg>
                         <span id="voice-draft-badge" class="voice-draft-dot hidden" aria-hidden="true"></span>
                     </button>
-                    <button type="button" id="quick-add-btn" aria-label="Add task">
+                    <button type="button" id="quick-add-btn" aria-label="Add task" title="Add task">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
                         </svg>
@@ -49,7 +54,7 @@
                 </div>
 
                 <div class="section-title">
-                    <h3>My Tasks</h3>
+                    <h3>Active Tasks</h3>
                     <span class="badge" id="pending-count">0</span>
                 </div>
 
@@ -57,67 +62,66 @@
                     <!-- Dynamic tasks -->
                 </ul>
 
-                <div id="empty-state" class="empty-state">
-                    <p>✨ No tasks yet. Start your day!</p>
+                <div id="empty-state" class="empty-state glass-card">
+                    <p class="empty-state-title">All clear for now</p>
+                    <p class="empty-state-sub">Add a task above or use Voice Capture to extract items automatically.</p>
                 </div>
             </section>
 
             <!-- 2. History View -->
             <section id="history-view" class="view">
                 <div class="section-title">
-                    <h3>History</h3>
+                    <h3>Completed History</h3>
                     <span class="badge badge-success" id="completed-count-badge">0</span>
                 </div>
                 <ul id="history-list">
                     <!-- Dynamic completed tasks -->
                 </ul>
-                <div id="history-empty" class="empty-state">
-                    <p>📜 No completed tasks yet.</p>
+                <div id="history-empty" class="empty-state glass-card">
+                    <p class="empty-state-title">No completed tasks yet</p>
+                    <p class="empty-state-sub">Completed items will appear here for quick reference.</p>
                 </div>
             </section>
 
             <!-- 3. Profile View -->
             <section id="profile-view" class="view">
                 <div class="section-title">
-                    <h3>My Profile</h3>
+                    <h3>Workspace Profile</h3>
                 </div>
 
                 <!-- State A: No Profile (Create) -->
                 <div id="create-profile-container" class="profile-subview hidden">
                     <div class="glass-card form-card">
-                        <h2>➕ Create Profile</h2>
-                        <p class="subtitle">Set up your profile to track your productivity.</p>
+                        <h2>Create Profile</h2>
+                        <p class="subtitle">Configure your workspace identity and track task completion.</p>
                         <form id="create-profile-form">
                             <div class="form-group">
                                 <label for="new-username">Username</label>
-                                <input type="text" id="new-username" placeholder="e.g. ProductivityKing" required>
+                                <input type="text" id="new-username" placeholder="e.g. Alex Morgan" required>
                             </div>
                             <div class="form-group">
                                 <label for="new-email">Email Address</label>
-                                <input type="email" id="new-email" placeholder="user@example.com">
+                                <input type="email" id="new-email" placeholder="alex@company.com">
                             </div>
                             <button type="submit" class="glass-btn primary-btn large-btn">Create Profile</button>
                         </form>
                     </div>
 
                     <div class="backup-section glass-card">
-                        <h3>📥 Restore Backup</h3>
-                        <p>Already have a JSON backup? Import your tasks and profile.</p>
-                        <button type="button" id="btn-import-data-create" class="glass-btn secondary-btn large-btn">📥 Import Data (JSON)</button>
+                        <h3>Restore Backup</h3>
+                        <p>Import a previously exported JSON backup of tasks and profile metadata.</p>
+                        <button type="button" id="btn-import-data-create" class="glass-btn secondary-btn large-btn">Import Data (JSON)</button>
                     </div>
                 </div>
 
                 <!-- State B: View Profile (Read) -->
                 <div id="read-profile-container" class="profile-subview hidden">
                     <div class="profile-card glass-card">
-                        <div class="header-row absolute-top-right">
-                            <!-- Options dropdown could go here, but buttons below are fine -->
-                        </div>
+                        <div class="header-row absolute-top-right"></div>
 
                         <div class="avatar-display">
-                            <!-- Img or Emoji -->
                             <img id="display-avatar-img" alt="Profile" class="avatar-img hidden">
-                            <div id="display-avatar-emoji" class="avatar-large">👤</div>
+                            <div id="display-avatar-emoji" class="avatar-large" aria-hidden="true">U</div>
                         </div>
 
                         <div class="profile-info-read">
@@ -129,7 +133,7 @@
                         <div class="stats-row">
                             <div class="mini-stat">
                                 <span class="val" id="profile-stat-completed">0</span>
-                                <span class="lbl">Done</span>
+                                <span class="lbl">Completed</span>
                             </div>
                             <div class="mini-stat">
                                 <span class="val" id="profile-stat-pending">0</span>
@@ -137,21 +141,30 @@
                             </div>
                         </div>
 
-                        <button type="button" id="btn-goto-edit" class="glass-btn secondary-btn large-btn">✏️ Edit Profile</button>
+                        <button type="button" id="btn-goto-edit" class="glass-btn secondary-btn large-btn">Edit Profile</button>
                     </div>
 
                     <div class="backup-section glass-card">
-                        <h3>💾 Backup & Restore</h3>
-                        <p>Export or import your tasks and profile as JSON.</p>
+                        <h3>Backup &amp; Restore</h3>
+                        <p>Export or import this account's tasks and profile as JSON.</p>
                         <div class="action-buttons-grid">
-                            <button type="button" id="btn-export-data" class="glass-btn secondary-btn">📤 Export Data (JSON)</button>
-                            <button type="button" id="btn-import-data" class="glass-btn secondary-btn">📥 Import Data (JSON)</button>
+                            <button type="button" id="btn-export-data" class="glass-btn secondary-btn">Export JSON</button>
+                            <button type="button" id="btn-import-data" class="glass-btn secondary-btn">Import JSON</button>
+                        </div>
+                    </div>
+
+                    <div class="session-section glass-card">
+                        <h3>Account Session</h3>
+                        <p>Switch to another local account or sign out to lock this workspace.</p>
+                        <div class="action-buttons-grid">
+                            <button type="button" id="btn-switch-account" class="glass-btn secondary-btn">Switch Account</button>
+                            <button type="button" id="btn-sign-out" class="glass-btn secondary-btn">Sign Out</button>
                         </div>
                     </div>
 
                     <div class="danger-zone glass-card">
-                        <h3>❌ Delete Account</h3>
-                        <p>Permanently remove your profile and all data.</p>
+                        <h3>Danger Zone</h3>
+                        <p>Permanently remove this account, its tasks, and its local voice drafts.</p>
                         <button type="button" id="btn-delete-account" class="glass-btn danger-btn">Delete Account</button>
                     </div>
                 </div>
@@ -159,16 +172,14 @@
                 <!-- State C: Edit Profile (Update) -->
                 <div id="edit-profile-container" class="profile-subview hidden">
                     <div class="glass-card form-card">
-                        <h2>✏️ Edit Profile</h2>
+                        <h2>Edit Profile</h2>
                         <form id="edit-profile-form">
-                            <!-- Avatar Upload -->
                             <div class="avatar-upload-wrapper">
                                 <label for="avatar-upload">Profile Picture</label>
                                 <div class="upload-controls">
-                                    <div id="edit-avatar-preview" class="avatar-large">👤</div>
+                                    <div id="edit-avatar-preview" class="avatar-large" aria-hidden="true">U</div>
                                     <input type="file" id="avatar-upload" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden-input">
-                                    <button type="button" id="btn-trigger-upload" class="glass-btn small-btn">📸 Upload
-                                        Photo</button>
+                                    <button type="button" id="btn-trigger-upload" class="glass-btn secondary-btn small-btn">Upload Photo</button>
                                 </div>
                             </div>
 
@@ -198,24 +209,34 @@
         <!-- Bottom Navigation -->
         <nav class="glass-nav" aria-label="Main navigation">
             <button type="button" class="nav-item active" data-target="todo-view" aria-current="page">
-                <span class="nav-icon" aria-hidden="true">📝</span>
-                <span class="nav-label">To-Do</span>
+                <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 11l2 2 4-4m-9 8h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="nav-label">Tasks</span>
             </button>
             <button type="button" class="nav-item" data-target="history-view">
-                <span class="nav-icon" aria-hidden="true">✅</span>
+                <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
                 <span class="nav-label">History</span>
             </button>
             <button type="button" class="nav-item" data-target="profile-view">
-                <span class="nav-icon" aria-hidden="true">👤</span>
+                <svg class="nav-svg" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
                 <span class="nav-label">Profile</span>
             </button>
         </nav>
 
         <!-- FAB for detailed add (only on To-Do view) -->
-        <button type="button" id="fab-add-btn" class="fab show" aria-label="Add new task">➕</button>
+        <button type="button" id="fab-add-btn" class="fab show" aria-label="Add new task" title="New detailed task">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+            </svg>
+        </button>
     </div>
 
-    <!-- Hidden Modals (Add Task, etc) can remain or be refactored -->
+    <!-- Detailed Add Task Modal -->
     <div id="add-task-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="add-task-modal-title">
         <div class="modal-content glass-card">
             <div class="modal-header">
@@ -225,11 +246,11 @@
             <form id="add-task-form">
                 <div class="form-group">
                     <label for="task-title">Title</label>
-                    <input type="text" id="task-title" required>
+                    <input type="text" id="task-title" placeholder="What needs to be done?" required>
                 </div>
                 <div class="form-group">
                     <label for="task-desc">Description</label>
-                    <textarea id="task-desc" rows="3"></textarea>
+                    <textarea id="task-desc" rows="3" placeholder="Optional context or notes..."></textarea>
                 </div>
                 <div class="form-group">
                     <label for="task-date">Due Date</label>
@@ -255,14 +276,14 @@
             <div id="voice-error-banner" class="voice-error-banner hidden" role="alert">
                 <p id="voice-error-message" class="voice-error-message"></p>
                 <div class="voice-error-actions">
-                    <button type="button" id="voice-retry-btn" class="glass-btn primary-btn small-btn">↻ Retry Upload</button>
+                    <button type="button" id="voice-retry-btn" class="glass-btn primary-btn small-btn">Retry Upload</button>
                     <button type="button" id="voice-discard-error-btn" class="glass-btn text-btn small-btn">Discard Draft</button>
                 </div>
             </div>
 
             <div id="voice-pending-draft-banner" class="voice-draft-banner hidden">
                 <div class="voice-draft-info">
-                    <span class="voice-draft-label">💾 Saved Audio Draft</span>
+                    <span class="voice-draft-label">Saved Audio Draft</span>
                     <span id="voice-pending-draft-meta" class="voice-draft-meta"></span>
                 </div>
                 <div class="voice-draft-actions">
@@ -280,8 +301,8 @@
                 </div>
 
                 <div class="voice-controls">
-                    <button type="button" id="voice-record-btn" class="glass-btn primary-btn">🎙️ Start Recording</button>
-                    <button type="button" id="voice-stop-btn" class="glass-btn danger-btn hidden">⏹ Stop &amp; Extract</button>
+                    <button type="button" id="voice-record-btn" class="glass-btn primary-btn">Start Recording</button>
+                    <button type="button" id="voice-stop-btn" class="glass-btn danger-btn hidden">Stop &amp; Extract</button>
                     <button type="button" id="voice-cancel-rec-btn" class="glass-btn secondary-btn hidden">Cancel</button>
                 </div>
 
@@ -291,8 +312,8 @@
 
                 <div class="voice-file-upload">
                     <input type="file" id="voice-file-input" accept="audio/*" class="hidden-input">
-                    <button type="button" id="voice-file-btn" class="glass-btn secondary-btn small-btn">📁 Upload Existing Audio</button>
-                    <p class="voice-privacy-note">Recordings save locally as an IndexedDB draft first and are only removed once you approve or discard.</p>
+                    <button type="button" id="voice-file-btn" class="glass-btn secondary-btn small-btn">Upload Existing Audio</button>
+                    <p class="voice-privacy-note">Recordings save locally in IndexedDB first and are cleared once you approve or discard.</p>
                 </div>
             </section>
 
@@ -322,10 +343,80 @@
                 <ul id="voice-tasks-list" class="voice-tasks-list"></ul>
 
                 <div class="voice-review-actions">
-                    <button type="button" id="voice-approve-btn" class="glass-btn primary-btn">✅ Add Selected Tasks</button>
-                    <button type="button" id="voice-discard-review-btn" class="glass-btn secondary-btn">🗑️ Discard Draft</button>
+                    <button type="button" id="voice-approve-btn" class="glass-btn primary-btn">Add Selected Tasks</button>
+                    <button type="button" id="voice-discard-review-btn" class="glass-btn secondary-btn">Discard Draft</button>
                 </div>
             </section>
+        </div>
+    </div>
+
+    <!-- Local Authentication Modal -->
+    <div id="auth-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+        <div class="modal-content glass-card auth-modal-card">
+            <div class="modal-header auth-modal-header">
+                <div class="auth-brand-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3l7 4v5c0 4.5-3 8.2-7 9-4-.8-7-4.5-7-9V7l7-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                        <path d="M9.5 12.2l1.7 1.8 3.6-3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <h2 id="auth-modal-title">Sign In</h2>
+                <button type="button" id="close-auth-modal-btn" class="close-btn" aria-label="Close authentication modal">&times;</button>
+            </div>
+
+            <p id="auth-modal-subtitle" class="voice-status-text">
+                Sign in to access your private tasks and voice drafts.
+            </p>
+
+            <div id="auth-migration-note" class="auth-migration-note hidden" role="status">
+                Existing local tasks were detected and will be copied safely into your first signed-in account.
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+                <button type="button" id="auth-tab-signin" class="auth-tab active" role="tab" aria-selected="true" aria-controls="auth-signin-form">Sign In</button>
+                <button type="button" id="auth-tab-signup" class="auth-tab" role="tab" aria-selected="false" aria-controls="auth-signup-form">Sign Up</button>
+            </div>
+
+            <p id="auth-error-msg" class="auth-error-msg hidden" role="alert"></p>
+
+            <!-- Sign In Form -->
+            <form id="auth-signin-form" class="auth-form">
+                <div id="auth-quick-accounts" class="auth-quick-accounts hidden">
+                    <span class="auth-quick-label">Local Accounts</span>
+                    <div id="auth-quick-accounts-list" class="auth-quick-list"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="auth-signin-email">Email Address</label>
+                    <input type="email" id="auth-signin-email" autocomplete="email" placeholder="you@company.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="auth-signin-password">Password</label>
+                    <input type="password" id="auth-signin-password" autocomplete="current-password" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" id="auth-signin-submit" class="glass-btn primary-btn large-btn">Sign In</button>
+            </form>
+
+            <!-- Sign Up Form -->
+            <form id="auth-signup-form" class="auth-form hidden">
+                <div class="form-group">
+                    <label for="auth-signup-username">Username</label>
+                    <input type="text" id="auth-signup-username" autocomplete="username" placeholder="e.g. Alex Morgan" minlength="2" maxlength="50" required>
+                </div>
+                <div class="form-group">
+                    <label for="auth-signup-email">Email Address</label>
+                    <input type="email" id="auth-signup-email" autocomplete="email" placeholder="you@company.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="auth-signup-password">Password</label>
+                    <input type="password" id="auth-signup-password" autocomplete="new-password" placeholder="Min. 8 chars (letter + number)" minlength="8" required>
+                </div>
+                <div class="form-group">
+                    <label for="auth-signup-confirm">Confirm Password</label>
+                    <input type="password" id="auth-signup-confirm" autocomplete="new-password" placeholder="Re-enter your password" minlength="8" required>
+                </div>
+                <button type="submit" id="auth-signup-submit" class="glass-btn primary-btn large-btn">Create Account</button>
+            </form>
         </div>
     </div>
 

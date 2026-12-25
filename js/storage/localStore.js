@@ -1,5 +1,20 @@
 export const TASKS_STORAGE_KEY = 'tasks_v6';
 export const PROFILE_STORAGE_KEY = 'profile_v6';
+export const TASKS_V7_PREFIX = 'tasks_v7_';
+export const PROFILE_V7_PREFIX = 'profile_v7_';
+export const V6_MIGRATION_MARKER_KEY = 'v6_migrated_to_v7';
+
+export function getTasksStorageKey(accountId = null) {
+    return typeof accountId === 'string' && accountId.trim()
+        ? `${TASKS_V7_PREFIX}${accountId.trim()}`
+        : TASKS_STORAGE_KEY;
+}
+
+export function getProfileStorageKey(accountId = null) {
+    return typeof accountId === 'string' && accountId.trim()
+        ? `${PROFILE_V7_PREFIX}${accountId.trim()}`
+        : PROFILE_STORAGE_KEY;
+}
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,9 +78,9 @@ export function sanitizeProfile(p) {
     };
 }
 
-export function saveTasks(tasks, storage = globalThis.localStorage) {
+export function saveTasks(tasks, storage = globalThis.localStorage, accountId = null) {
     try {
-        storage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+        storage.setItem(getTasksStorageKey(accountId), JSON.stringify(tasks));
         return { ok: true };
     } catch (error) {
         console.error('Save tasks failed:', error);
@@ -73,7 +88,8 @@ export function saveTasks(tasks, storage = globalThis.localStorage) {
     }
 }
 
-export function saveProfile(profile, storage = globalThis.localStorage) {
+export function saveProfile(profile, storage = globalThis.localStorage, accountId = null) {
+    const key = getProfileStorageKey(accountId);
     try {
         if (profile) {
             const profileToStore = {
@@ -81,9 +97,9 @@ export function saveProfile(profile, storage = globalThis.localStorage) {
                 email: profile.email || '',
                 avatarImage: profile.avatarImage || null
             };
-            storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profileToStore));
+            storage.setItem(key, JSON.stringify(profileToStore));
         } else {
-            storage.removeItem(PROFILE_STORAGE_KEY);
+            storage.removeItem(key);
         }
         return { ok: true };
     } catch (error) {
@@ -92,18 +108,20 @@ export function saveProfile(profile, storage = globalThis.localStorage) {
     }
 }
 
-export function loadData(storage = globalThis.localStorage) {
+export function loadData(storage = globalThis.localStorage, accountId = null) {
     let tasks = [];
     let profile = null;
+    const tasksKey = getTasksStorageKey(accountId);
+    const profileKey = getProfileStorageKey(accountId);
 
     try {
-        const storedTasks = storage.getItem(TASKS_STORAGE_KEY);
+        const storedTasks = storage.getItem(tasksKey);
         if (storedTasks) {
             const parsedTasks = JSON.parse(storedTasks);
             if (Array.isArray(parsedTasks)) {
                 tasks = parsedTasks.map(sanitizeTask).filter(Boolean);
             } else {
-                console.warn('Invalid tasks_v6 payload in localStorage (resetting tasks).');
+                console.warn(`Invalid ${tasksKey} payload in localStorage (resetting tasks).`);
             }
         }
     } catch (error) {
@@ -112,7 +130,7 @@ export function loadData(storage = globalThis.localStorage) {
     }
 
     try {
-        const storedProfile = storage.getItem(PROFILE_STORAGE_KEY);
+        const storedProfile = storage.getItem(profileKey);
         if (storedProfile) {
             const parsedProfile = JSON.parse(storedProfile);
             const cleanProfile = sanitizeProfile(parsedProfile);
@@ -120,10 +138,10 @@ export function loadData(storage = globalThis.localStorage) {
                 profile = cleanProfile;
                 // Migrate legacy profiles by stripping stored plaintext password
                 if (parsedProfile && Object.prototype.hasOwnProperty.call(parsedProfile, 'password')) {
-                    saveProfile(profile, storage);
+                    saveProfile(profile, storage, accountId);
                 }
             } else {
-                console.warn('Invalid profile_v6 payload in localStorage (resetting profile).');
+                console.warn(`Invalid ${profileKey} payload in localStorage (resetting profile).`);
             }
         }
     } catch (error) {
@@ -132,6 +150,118 @@ export function loadData(storage = globalThis.localStorage) {
     }
 
     return { tasks, profile };
+}
+
+export function hasLegacyV6Data(storage = globalThis.localStorage) {
+    try {
+        return Boolean(
+            storage.getItem(TASKS_STORAGE_KEY) || storage.getItem(PROFILE_STORAGE_KEY)
+        );
+    } catch {
+        return false;
+    }
+}
+
+export function getV6MigrationState(storage = globalThis.localStorage) {
+    try {
+        const raw = storage.getItem(V6_MIGRATION_MARKER_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * One-time, non-destructive migration copying existing tasks_v6 / profile_v6 data
+ * into the first authenticated/created v7 account namespace.
+ * Never deletes tasks_v6 or profile_v6 automatically.
+ */
+export function migrateV6ToV7ForAccount(accountId, storage = globalThis.localStorage) {
+    const cleanId = typeof accountId === 'string' ? accountId.trim() : '';
+    if (!cleanId) {
+        return { migrated: false, reason: 'missing_account_id' };
+    }
+
+    const existingMarker = getV6MigrationState(storage);
+    if (existingMarker) {
+        return {
+            migrated: false,
+            alreadyMigrated: true,
+            migratedToAccountId: existingMarker.migratedToAccountId || null,
+            reason: 'already_migrated'
+        };
+    }
+
+    if (!hasLegacyV6Data(storage)) {
+        return { migrated: false, reason: 'no_legacy_data' };
+    }
+
+    const legacy = loadData(storage, null);
+    const currentV7 = loadData(storage, cleanId);
+
+    const existingIds = new Set(currentV7.tasks.map((t) => t.id));
+    const mergedTasks = [...currentV7.tasks];
+    for (const legacyTask of legacy.tasks) {
+        if (!existingIds.has(legacyTask.id)) {
+            mergedTasks.push(legacyTask);
+            existingIds.add(legacyTask.id);
+        }
+    }
+
+    const tasksSaved = saveTasks(mergedTasks, storage, cleanId);
+    if (!tasksSaved.ok) {
+        return { migrated: false, reason: 'save_failed', error: tasksSaved.error };
+    }
+
+    let profileCopied = false;
+    if (legacy.profile) {
+        const nextProfile = currentV7.profile
+            ? {
+                username: currentV7.profile.username,
+                email: currentV7.profile.email || legacy.profile.email || '',
+                avatarImage: currentV7.profile.avatarImage || legacy.profile.avatarImage || null
+            }
+            : legacy.profile;
+        const profileSaved = saveProfile(nextProfile, storage, cleanId);
+        if (!profileSaved.ok) {
+            return { migrated: false, reason: 'save_failed', error: profileSaved.error };
+        }
+        profileCopied = true;
+    }
+
+    const marker = {
+        migratedToAccountId: cleanId,
+        migratedAt: Date.now(),
+        taskCount: legacy.tasks.length,
+        hadProfile: profileCopied
+    };
+
+    try {
+        storage.setItem(V6_MIGRATION_MARKER_KEY, JSON.stringify(marker));
+    } catch (error) {
+        return { migrated: false, reason: 'marker_save_failed', error };
+    }
+
+    return {
+        migrated: true,
+        migratedToAccountId: cleanId,
+        taskCount: legacy.tasks.length,
+        hadProfile: profileCopied
+    };
+}
+
+export function removeAccountStorage(accountId, storage = globalThis.localStorage) {
+    const cleanId = typeof accountId === 'string' ? accountId.trim() : '';
+    if (!cleanId) return { ok: false };
+    try {
+        storage.removeItem(getTasksStorageKey(cleanId));
+        storage.removeItem(getProfileStorageKey(cleanId));
+        return { ok: true };
+    } catch (error) {
+        return { ok: false, error };
+    }
 }
 
 export function validateBackupData(data) {
