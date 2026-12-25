@@ -1,4 +1,6 @@
 import {
+    EMAIL_REGEX,
+    isValidAvatarValue,
     loadData,
     saveTasks,
     saveProfile,
@@ -51,6 +53,48 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
         return getState();
     }
 
+    function addTasks(items) {
+        if (!Array.isArray(items) || items.length === 0) {
+            return { ok: false, tasks: [], error: 'At least one task is required.' };
+        }
+
+        const prepared = [];
+        for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            const cleanTitle = item && typeof item.title === 'string' ? item.title.trim() : '';
+            if (!cleanTitle) {
+                return {
+                    ok: false,
+                    tasks: [],
+                    invalidIndex: i,
+                    error: 'Every task must have a non-empty title.'
+                };
+            }
+            prepared.push({
+                id: generateTaskId(),
+                title: cleanTitle,
+                description: item && typeof item.description === 'string' ? item.description : '',
+                dueDate: item && typeof item.dueDate === 'string' ? item.dueDate : '',
+                completed: false
+            });
+        }
+
+        const nextTasks = [...tasks, ...prepared];
+        const saveResult = saveTasks(nextTasks, storage);
+        if (!saveResult.ok) {
+            // Roll back: leave in-memory tasks untouched when persistence fails (e.g. QuotaExceededError)
+            return {
+                ok: false,
+                tasks: [],
+                error: saveResult.error || new Error('Failed to save tasks.')
+            };
+        }
+
+        tasks = nextTasks;
+        notify('tasks');
+        return { ok: true, tasks: prepared };
+    }
+
     function addTask(title, description = '', dueDate = '') {
         const cleanTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanTitle) return { ok: false, task: null };
@@ -62,10 +106,14 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
             dueDate: typeof dueDate === 'string' ? dueDate : '',
             completed: false
         };
-        tasks.push(task);
-        const saveResult = saveTasks(tasks, storage);
+        const nextTasks = [...tasks, task];
+        const saveResult = saveTasks(nextTasks, storage);
+        if (!saveResult.ok) {
+            return { ok: false, task: null, error: saveResult.error };
+        }
+        tasks = nextTasks;
         notify('tasks');
-        return { ok: saveResult.ok, task };
+        return { ok: true, task };
     }
 
     function toggleTask(id) {
@@ -107,28 +155,70 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
         }
     }
 
-    function createProfile({ username, email = '' }) {
-        profile = {
-            username: username.trim(),
-            email: email.trim(),
-            avatarImage: null
+    function validateProfileInput({ username, email = '', avatarImage = null } = {}) {
+        const cleanUsername = typeof username === 'string' ? username.trim() : '';
+        if (!cleanUsername) {
+            return { valid: false, error: 'Username is required.' };
+        }
+        if (email !== undefined && email !== null && typeof email !== 'string') {
+            return { valid: false, error: 'Email must be a string.' };
+        }
+        const cleanEmail = typeof email === 'string' ? email.trim() : '';
+        if (cleanEmail && !EMAIL_REGEX.test(cleanEmail)) {
+            return { valid: false, error: 'Invalid email address format.' };
+        }
+        if (!isValidAvatarValue(avatarImage)) {
+            return {
+                valid: false,
+                error: 'Avatar must be a PNG/JPEG/WebP/GIF data URI or https:// URL.'
+            };
+        }
+        const cleanAvatar =
+            typeof avatarImage === 'string' && avatarImage.trim() ? avatarImage.trim() : null;
+
+        return {
+            valid: true,
+            profile: {
+                username: cleanUsername,
+                email: cleanEmail,
+                avatarImage: cleanAvatar
+            }
         };
-        const saveResult = saveProfile(profile, storage);
-        notify('profile');
-        return { ok: saveResult.ok, profile };
     }
 
-    function updateProfile({ username, email = '', avatarImage }) {
-        if (!profile) return { ok: false, profile: null };
+    function createProfile({ username, email = '', avatarImage = null } = {}) {
+        const validated = validateProfileInput({ username, email, avatarImage });
+        if (!validated.valid) {
+            return { ok: false, profile: null, error: validated.error };
+        }
 
-        profile = {
-            username: username.trim(),
-            email: email.trim(),
-            avatarImage: avatarImage !== undefined ? avatarImage : profile.avatarImage
-        };
-        const saveResult = saveProfile(profile, storage);
+        const saveResult = saveProfile(validated.profile, storage);
+        if (!saveResult.ok) {
+            return { ok: false, profile: null, error: saveResult.error };
+        }
+
+        profile = validated.profile;
         notify('profile');
-        return { ok: saveResult.ok, profile };
+        return { ok: true, profile };
+    }
+
+    function updateProfile({ username, email = '', avatarImage } = {}) {
+        if (!profile) return { ok: false, profile: null, error: 'No active profile to update.' };
+
+        const nextAvatar = avatarImage !== undefined ? avatarImage : profile.avatarImage;
+        const validated = validateProfileInput({ username, email, avatarImage: nextAvatar });
+        if (!validated.valid) {
+            return { ok: false, profile: null, error: validated.error };
+        }
+
+        const saveResult = saveProfile(validated.profile, storage);
+        if (!saveResult.ok) {
+            return { ok: false, profile: null, error: saveResult.error };
+        }
+
+        profile = validated.profile;
+        notify('profile');
+        return { ok: true, profile };
     }
 
     function importBackup(parsedData) {
@@ -170,6 +260,7 @@ export function createStore({ storage = globalThis.localStorage } = {}) {
         getState,
         subscribe,
         addTask,
+        addTasks,
         toggleTask,
         deleteTask,
         undoDeleteTask,

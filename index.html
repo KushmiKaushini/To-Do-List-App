@@ -5,10 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+        content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' http://127.0.0.1:3001 http://localhost:3001; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>To-Do List App</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
@@ -22,10 +22,10 @@
         <!-- Header -->
         <header class="main-header">
             <div class="header-content">
-                <span class="greeting">Hello, <span id="user-name-display">User</span>! 👋</span>
+                <h1 class="greeting">Hello, <span id="user-name-display">User</span>! <span aria-hidden="true">👋</span></h1>
                 <p class="date-display" id="date-display">Today, 12 Jan</p>
             </div>
-            <div class="profile-pic-small" id="header-avatar">👤</div>
+            <div class="profile-pic-small" id="header-avatar" aria-hidden="true">👤</div>
         </header>
 
         <!-- Main Content Area (Views) -->
@@ -35,8 +35,14 @@
             <section id="todo-view" class="view active">
                 <div class="quick-add-glass">
                     <input type="text" id="quick-task-input" placeholder="Add a new task..." aria-label="Enter task">
-                    <button id="quick-add-btn" aria-label="Add task">
-                        <svg viewBox="0 0 24 24">
+                    <button type="button" id="voice-trigger-btn" class="quick-voice-btn" aria-label="Capture tasks by voice" title="Voice to Tasks">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a1 1 0 1 0-2 0 3 3 0 0 1-6 0 1 1 0 1 0-2 0 5 5 0 0 0 4 4.9V19H9a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2h-2v-3.1A5 5 0 0 0 17 11z" />
+                        </svg>
+                        <span id="voice-draft-badge" class="voice-draft-dot hidden" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" id="quick-add-btn" aria-label="Add task">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
                         </svg>
                     </button>
@@ -146,7 +152,7 @@
                     <div class="danger-zone glass-card">
                         <h3>❌ Delete Account</h3>
                         <p>Permanently remove your profile and all data.</p>
-                        <button id="btn-delete-account" class="glass-btn danger-btn">Delete Account</button>
+                        <button type="button" id="btn-delete-account" class="glass-btn danger-btn">Delete Account</button>
                     </div>
                 </div>
 
@@ -190,30 +196,30 @@
         </main>
 
         <!-- Bottom Navigation -->
-        <nav class="glass-nav">
-            <button class="nav-item active" data-target="todo-view">
-                <span class="nav-icon">📝</span>
+        <nav class="glass-nav" aria-label="Main navigation">
+            <button type="button" class="nav-item active" data-target="todo-view" aria-current="page">
+                <span class="nav-icon" aria-hidden="true">📝</span>
                 <span class="nav-label">To-Do</span>
             </button>
-            <button class="nav-item" data-target="history-view">
-                <span class="nav-icon">✅</span>
+            <button type="button" class="nav-item" data-target="history-view">
+                <span class="nav-icon" aria-hidden="true">✅</span>
                 <span class="nav-label">History</span>
             </button>
-            <button class="nav-item" data-target="profile-view">
-                <span class="nav-icon">👤</span>
+            <button type="button" class="nav-item" data-target="profile-view">
+                <span class="nav-icon" aria-hidden="true">👤</span>
                 <span class="nav-label">Profile</span>
             </button>
         </nav>
 
         <!-- FAB for detailed add (only on To-Do view) -->
-        <button id="fab-add-btn" class="fab show" aria-label="Add new task">➕</button>
+        <button type="button" id="fab-add-btn" class="fab show" aria-label="Add new task">➕</button>
     </div>
 
     <!-- Hidden Modals (Add Task, etc) can remain or be refactored -->
-    <div id="add-task-modal" class="modal-overlay hidden">
+    <div id="add-task-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="add-task-modal-title">
         <div class="modal-content glass-card">
             <div class="modal-header">
-                <h2>New Task</h2>
+                <h2 id="add-task-modal-title">New Task</h2>
                 <button type="button" id="close-modal-btn" class="close-btn" aria-label="Close modal">&times;</button>
             </div>
             <form id="add-task-form">
@@ -231,6 +237,95 @@
                 </div>
                 <button type="submit" id="save-btn">Save Task</button>
             </form>
+        </div>
+    </div>
+
+    <!-- Voice Capture & AI Task Review Modal -->
+    <div id="voice-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="voice-modal-title">
+        <div class="modal-content glass-card voice-modal-card">
+            <div class="modal-header">
+                <h2 id="voice-modal-title">Voice to Tasks</h2>
+                <button type="button" id="close-voice-modal-btn" class="close-btn" aria-label="Close voice modal">&times;</button>
+            </div>
+
+            <p id="voice-status-text" class="voice-status-text" role="status" aria-live="polite">
+                Record a voice note or upload an audio clip to extract tasks.
+            </p>
+
+            <div id="voice-error-banner" class="voice-error-banner hidden" role="alert">
+                <p id="voice-error-message" class="voice-error-message"></p>
+                <div class="voice-error-actions">
+                    <button type="button" id="voice-retry-btn" class="glass-btn primary-btn small-btn">↻ Retry Upload</button>
+                    <button type="button" id="voice-discard-error-btn" class="glass-btn text-btn small-btn">Discard Draft</button>
+                </div>
+            </div>
+
+            <div id="voice-pending-draft-banner" class="voice-draft-banner hidden">
+                <div class="voice-draft-info">
+                    <span class="voice-draft-label">💾 Saved Audio Draft</span>
+                    <span id="voice-pending-draft-meta" class="voice-draft-meta"></span>
+                </div>
+                <div class="voice-draft-actions">
+                    <button type="button" id="voice-resume-draft-btn" class="glass-btn primary-btn small-btn">Upload Draft</button>
+                    <button type="button" id="voice-discard-pending-btn" class="glass-btn text-btn small-btn">Discard</button>
+                </div>
+            </div>
+
+            <!-- Capture Panel -->
+            <section id="voice-capture-panel" class="voice-panel">
+                <div class="voice-timer-display">
+                    <span id="voice-rec-dot" class="voice-rec-dot" aria-hidden="true"></span>
+                    <span id="voice-elapsed-timer" class="voice-elapsed-timer">00:00</span>
+                    <span id="voice-max-duration" class="voice-max-duration">/ 02:00</span>
+                </div>
+
+                <div class="voice-controls">
+                    <button type="button" id="voice-record-btn" class="glass-btn primary-btn">🎙️ Start Recording</button>
+                    <button type="button" id="voice-stop-btn" class="glass-btn danger-btn hidden">⏹ Stop &amp; Extract</button>
+                    <button type="button" id="voice-cancel-rec-btn" class="glass-btn secondary-btn hidden">Cancel</button>
+                </div>
+
+                <div class="voice-upload-divider">
+                    <span>or</span>
+                </div>
+
+                <div class="voice-file-upload">
+                    <input type="file" id="voice-file-input" accept="audio/*" class="hidden-input">
+                    <button type="button" id="voice-file-btn" class="glass-btn secondary-btn small-btn">📁 Upload Existing Audio</button>
+                    <p class="voice-privacy-note">Recordings save locally as an IndexedDB draft first and are only removed once you approve or discard.</p>
+                </div>
+            </section>
+
+            <!-- Processing Panel -->
+            <section id="voice-processing-panel" class="voice-panel voice-processing-panel hidden">
+                <div class="voice-spinner" aria-hidden="true"></div>
+                <p id="voice-processing-text" class="voice-processing-text">Extracting tasks from your audio...</p>
+                <button type="button" id="voice-abort-upload-btn" class="glass-btn secondary-btn small-btn">Cancel Upload</button>
+            </section>
+
+            <!-- Human-in-the-Loop AI Review Panel -->
+            <section id="voice-review-panel" class="voice-panel hidden">
+                <div class="form-group voice-transcript-group">
+                    <label for="voice-transcript-input">Transcript Snippet</label>
+                    <textarea id="voice-transcript-input" rows="2" placeholder="Transcript snippet..."></textarea>
+                </div>
+
+                <div class="voice-review-header">
+                    <span class="voice-review-label">Extracted Tasks</span>
+                    <span id="voice-selected-count" class="badge">0 selected</span>
+                </div>
+
+                <p id="voice-review-empty" class="voice-review-empty hidden">
+                    No actionable tasks were found. You can discard this draft or try another recording.
+                </p>
+
+                <ul id="voice-tasks-list" class="voice-tasks-list"></ul>
+
+                <div class="voice-review-actions">
+                    <button type="button" id="voice-approve-btn" class="glass-btn primary-btn">✅ Add Selected Tasks</button>
+                    <button type="button" id="voice-discard-review-btn" class="glass-btn secondary-btn">🗑️ Discard Draft</button>
+                </div>
+            </section>
         </div>
     </div>
 

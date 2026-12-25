@@ -1,5 +1,14 @@
-export function createToastController(toastEl) {
+export function createToastController(toastEl, { doc = document } = {}) {
     let toastTimer = null;
+    let pendingOnDismiss = null;
+
+    function flushPendingDismiss() {
+        if (typeof pendingOnDismiss === 'function') {
+            const cb = pendingOnDismiss;
+            pendingOnDismiss = null;
+            cb();
+        }
+    }
 
     function hide() {
         if (toastTimer) {
@@ -9,19 +18,29 @@ export function createToastController(toastEl) {
         if (toastEl) {
             toastEl.classList.add('hidden');
         }
+        flushPendingDismiss();
     }
 
     function show(msg, type = 'success', options = {}) {
         if (!toastEl) return;
         const { duration = 3000, actionLabel = null, onAction = null, onDismiss = null } = options;
 
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+            toastTimer = null;
+        }
+        // Invoke any previous toast's onDismiss before replacing it (e.g. Undo cleanup)
+        flushPendingDismiss();
+
         toastEl.textContent = '';
-        const msgSpan = document.createElement('span');
+        const msgSpan = doc.createElement('span');
         msgSpan.textContent = msg;
         toastEl.appendChild(msgSpan);
 
+        pendingOnDismiss = typeof onDismiss === 'function' ? onDismiss : null;
+
         if (actionLabel && typeof onAction === 'function') {
-            const actionBtn = document.createElement('button');
+            const actionBtn = doc.createElement('button');
             actionBtn.type = 'button';
             actionBtn.className = 'toast-action-btn';
             actionBtn.textContent = actionLabel;
@@ -30,6 +49,7 @@ export function createToastController(toastEl) {
                     clearTimeout(toastTimer);
                     toastTimer = null;
                 }
+                pendingOnDismiss = null;
                 onAction();
             });
             toastEl.appendChild(actionBtn);
@@ -42,11 +62,10 @@ export function createToastController(toastEl) {
             toastEl.classList.add('toast-success');
         }
 
-        if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
             toastEl.classList.add('hidden');
             toastTimer = null;
-            if (typeof onDismiss === 'function') onDismiss();
+            flushPendingDismiss();
         }, duration);
     }
 

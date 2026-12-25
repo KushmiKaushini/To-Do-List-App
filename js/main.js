@@ -2,6 +2,7 @@ import { createStore } from './state/store.js';
 import { createToastController } from './ui/toast.js';
 import { initTasksView } from './ui/tasksView.js';
 import { initProfileView } from './ui/profileView.js';
+import { initVoiceModal } from './ui/voiceModal.js';
 
 function updateDate(dateDisplay) {
     if (!dateDisplay) return;
@@ -16,8 +17,12 @@ function setupNavigation({ views, navItems, fabBtn, onProfileOpen }) {
             const viewKey = targetId ? targetId.split('-')[0] : '';
             if (!views[viewKey]) return;
 
-            navItems.forEach((n) => n.classList.remove('active'));
+            navItems.forEach((n) => {
+                n.classList.remove('active');
+                n.removeAttribute('aria-current');
+            });
             btn.classList.add('active');
+            btn.setAttribute('aria-current', 'page');
 
             Object.values(views).forEach((v) => v && v.classList.remove('active', 'hidden'));
             views[viewKey].classList.add('active');
@@ -48,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const toast = createToastController(get('toast'));
         const tasksView = initTasksView({ store, toast });
         const profileView = initProfileView({ store, toast });
+        initVoiceModal({ store, toast });
 
         store.subscribe((state, changeType) => {
             if (changeType === 'init' || changeType === 'tasks' || changeType === 'all') {

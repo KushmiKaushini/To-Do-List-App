@@ -94,3 +94,101 @@ test('deleteAccount clears tasks and profile from state and storage', () => {
     assert.equal(storage.getItem(PROFILE_STORAGE_KEY), null);
     assert.deepEqual(JSON.parse(storage.getItem(TASKS_STORAGE_KEY)), []);
 });
+
+test('addTasks commits atomically with a single write/event and rolls back on QuotaExceededError', () => {
+    let failWrites = false;
+    const baseStorage = createMemoryStorage();
+    const storage = {
+        ...baseStorage,
+        setItem(key, value) {
+            if (failWrites) {
+                const err = new Error('QuotaExceededError');
+                err.name = 'QuotaExceededError';
+                throw err;
+            }
+            baseStorage.setItem(key, value);
+        }
+    };
+
+    const store = createStore({ storage });
+    const events = [];
+    store.subscribe((_state, type) => events.push(type));
+    store.init();
+    events.length = 0;
+    baseStorage.writes.length = 0;
+
+    // 1. Validation error rejects entire batch with zero mutations
+    const badBatch = store.addTasks([
+        { title: 'Valid task', description: '', dueDate: '' },
+        { title: '   ', description: '', dueDate: '' }
+    ]);
+    assert.equal(badBatch.ok, false);
+    assert.equal(badBatch.invalidIndex, 1);
+    assert.equal(store.getState().tasks.length, 0);
+    assert.deepEqual(events, []);
+
+    // 2. Successful batch performs 1 storage write and emits 1 'tasks' event
+    const okBatch = store.addTasks([
+        { title: 'Task 1', description: 'Desc 1', dueDate: '2026-12-26' },
+        { title: 'Task 2', description: 'Desc 2', dueDate: '2026-12-27' }
+    ]);
+    assert.equal(okBatch.ok, true);
+    assert.equal(okBatch.tasks.length, 2);
+    assert.equal(store.getState().tasks.length, 2);
+    assert.deepEqual(baseStorage.writes, [TASKS_STORAGE_KEY]);
+    assert.deepEqual(events, ['tasks']);
+
+    // 3. QuotaExceededError rolls back in-memory tasks cleanly (no partial tasks, no render event)
+    events.length = 0;
+    failWrites = true;
+    const quotaFail = store.addTasks([
+        { title: 'Task 3', description: '', dueDate: '' },
+        { title: 'Task 4', description: '', dueDate: '' }
+    ]);
+    assert.equal(quotaFail.ok, false);
+    assert.equal(store.getState().tasks.length, 2);
+    assert.deepEqual(events, []);
+});
+
+test('createProfile and updateProfile validate email format and avatarImage allowlist inside store boundaries', () => {
+    const storage = createMemoryStorage();
+    const store = createStore({ storage });
+    store.init();
+
+    const badEmailCreate = store.createProfile({ username: 'Sam', email: 'not-an-email' });
+    assert.equal(badEmailCreate.ok, false);
+    assert.equal(store.getState().profile, null);
+    assert.equal(storage.getItem(PROFILE_STORAGE_KEY), null);
+
+    const badAvatarCreate = store.createProfile({
+        username: 'Sam',
+        email: 'sam@example.com',
+        avatarImage: 'data:image/svg+xml;base64,PHN2Zz4='
+    });
+    assert.equal(badAvatarCreate.ok, false);
+    assert.equal(store.getState().profile, null);
+
+    const okCreate = store.createProfile({ username: 'Sam', email: 'sam@example.com' });
+    assert.equal(okCreate.ok, true);
+    assert.equal(store.getState().profile.username, 'Sam');
+
+    const badHttpAvatar = store.updateProfile({
+        username: 'Sam',
+        email: 'sam@example.com',
+        avatarImage: 'http://insecure.example/avatar.png'
+    });
+    assert.equal(badHttpAvatar.ok, false);
+    assert.equal(store.getState().profile.avatarImage, null);
+
+    const badEmailUpdate = store.updateProfile({ username: 'Sam', email: 'broken@' });
+    assert.equal(badEmailUpdate.ok, false);
+    assert.equal(store.getState().profile.email, 'sam@example.com');
+
+    const okUpdate = store.updateProfile({
+        username: 'Sam Updated',
+        email: 'sam2@example.com',
+        avatarImage: 'https://example.com/avatar.png'
+    });
+    assert.equal(okUpdate.ok, true);
+    assert.equal(store.getState().profile.avatarImage, 'https://example.com/avatar.png');
+});

@@ -1,4 +1,11 @@
-export function initTasksView({ store, toast, doc = document }) {
+import { handleModalFocusTrap, restoreFocusSafely } from './focusTrap.js';
+
+export function initTasksView({
+    store,
+    toast,
+    doc = document,
+    win = typeof window !== 'undefined' ? window : null
+}) {
     const get = (id) => doc.getElementById(id);
 
     const taskList = get('task-list');
@@ -173,8 +180,11 @@ export function initTasksView({ store, toast, doc = document }) {
         renderHistoryList(state.tasks);
     }
 
+    let lastFocusedElement = null;
+
     function openModal() {
         if (!taskModal) return;
+        lastFocusedElement = doc.activeElement || fabBtn;
         taskModal.classList.remove('hidden');
         if (modalTitle) modalTitle.focus();
     }
@@ -183,6 +193,8 @@ export function initTasksView({ store, toast, doc = document }) {
         if (!taskModal) return;
         taskModal.classList.add('hidden');
         if (addTaskForm) addTaskForm.reset();
+        restoreFocusSafely(lastFocusedElement, fabBtn);
+        lastFocusedElement = null;
     }
 
     function submitQuickTask() {
@@ -215,17 +227,22 @@ export function initTasksView({ store, toast, doc = document }) {
     if (closeModalBtn && taskModal) {
         closeModalBtn.addEventListener('click', closeModal);
     }
+    function onDocumentKeydown(e) {
+        if (!taskModal || taskModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+            closeModal();
+            return;
+        }
+        handleModalFocusTrap(taskModal, e, doc);
+    }
+
     if (taskModal) {
         taskModal.addEventListener('click', (e) => {
             if (e.target === taskModal) {
                 closeModal();
             }
         });
-        doc.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !taskModal.classList.contains('hidden')) {
-                closeModal();
-            }
-        });
+        doc.addEventListener('keydown', onDocumentKeydown);
     }
     if (addTaskForm) {
         addTaskForm.addEventListener('submit', (e) => {
@@ -245,5 +262,16 @@ export function initTasksView({ store, toast, doc = document }) {
         });
     }
 
-    return { render, openModal, closeModal };
+    function dispose() {
+        doc.removeEventListener('keydown', onDocumentKeydown);
+        if (win && typeof win.removeEventListener === 'function') {
+            win.removeEventListener('pagehide', dispose);
+        }
+    }
+
+    if (win && typeof win.addEventListener === 'function') {
+        win.addEventListener('pagehide', dispose);
+    }
+
+    return { render, openModal, closeModal, dispose };
 }
